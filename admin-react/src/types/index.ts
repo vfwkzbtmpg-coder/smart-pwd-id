@@ -141,7 +141,7 @@ export interface ApplicantProfile {
   last_name: string | null;
   middle_name: string | null;
   full_name: string | null;
-  email: string | null; // derived from auth.users via service role or fallback null
+  email: string | null; // loaded through the admin-only email lookup RPC
   mobile: string | null;
   contact_number: string | null;
   pwd_id_number: string | null;

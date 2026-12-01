@@ -317,21 +317,19 @@ export async function fetchApplicationsJoined(
 }
 
 /**
- * Email addresses live in auth.users, which the anon key cannot read — only the
- * Express service (service_role) can. It exposes `userEmail` on
- * GET /api/applications, so that is the one place the console can get it from.
- * Returns null on any failure so the page still renders without the email.
+ * Email addresses live in auth.users. The RPC checks the signed-in caller's
+ * admin role before returning one address. If the RPC is unavailable, the
+ * detail page stays usable but does not expose email through an unverified API.
  */
 async function fetchApplicantEmail(userId: string): Promise<string | null> {
   if (!userId) return null;
   try {
-    const res = await fetch(`/api/applications?user_id=${encodeURIComponent(userId)}`);
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json || !json.ok) return null;
-    const list = Array.isArray(json.applications) ? json.applications : [];
-    const hit = list.find((a: any) => a && a.userEmail) as { userEmail?: string } | undefined;
-    const email = hit && hit.userEmail ? String(hit.userEmail).trim() : '';
-    return email || null;
+    const { data, error } = await (supabase as any).rpc(
+      'admin_get_applicant_email',
+      { p_user_id: userId }
+    );
+    if (error || typeof data !== 'string') return null;
+    return data.trim() || null;
   } catch {
     return null;
   }

@@ -427,8 +427,8 @@ export default function ApplicationDetailsPage() {
               <DataRow label="Address">
                 {address.trim() ? address : '—'}
               </DataRow>
-              <DataRow label="PWD ID number (existing)">
-                {safeText(applicant.pwd_id_number)}
+              <DataRow label="PWD ID number">
+                {safeText(applicant.id_number || applicant.pwd_id_number)}
                 {applicant.expiration_date && (
                   <div className="text-xs text-slate-500 mt-0.5">
                     Valid until: {formatDate(applicant.expiration_date)}
