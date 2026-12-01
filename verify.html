@@ -305,62 +305,70 @@
         const fullName = `${account.firstName || ''} ${account.lastName || ''}`.trim();
 
         return `
-          <div class="vcard vcard-front"${bgStyle}>
-            <div class="vcontent">
-              <div class="vleft">
-                <div class="vphoto">${photo}</div>
-                <div class="vsig">
-                  <div class="vsigline">${signature}</div>
-                  SIGNATURE
+          <div class="vcard-3d" id="vcard3d">
+            <div class="vcard-inner" id="vcardInner">
+              <div class="vcard vcard-front"${bgStyle}>
+                <div class="vcontent">
+                  <div class="vleft">
+                    <div class="vphoto">${photo}</div>
+                    <div class="vsig">
+                      <div class="vsigline">${signature}</div>
+                      SIGNATURE
+                    </div>
+                  </div>
+                  <div class="vfields">
+                    <div class="vfield">
+                      <label>ID NO:</label>
+                      <div class="vvalue">${esc(account.idNumber || '—')}</div>
+                    </div>
+                    <div class="vfield">
+                      <label>NAME:</label>
+                      <div class="vvalue">${esc(fullName.toUpperCase())}</div>
+                    </div>
+                    <div class="vfield">
+                      <label>TYPE OF DISABILITY:</label>
+                      <div class="vvalue">${esc(c.disabilityType || '—')}</div>
+                    </div>
+                    <div class="vfield">
+                      <label>DATE OF BIRTH:</label>
+                      <div class="vvalue vsmall">${esc(fmtDay(c.birthdate))}</div>
+                    </div>
+                    <div class="vfield">
+                      <label>SEX:</label>
+                      <div class="vvalue">${esc(c.sex || '—')}</div>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="vfields">
-                <div class="vfield">
-                  <label>ID NO:</label>
-                  <div class="vvalue">${esc(account.idNumber || '—')}</div>
+
+              <div class="vcard vcard-back"${bgStyle}>
+                <div class="vnotice">
+                  THE HOLDER OF THIS CARD IS A PERSON WITH DISABILITY AND IS ENTITLED TO ALL BENEFITS AND
+                  PRIVILEGES IN ACCORDANCE WITH REPUBLIC ACTS 9442 AND 10754 NON-TRANSFERABLE. VALID FOR 3
+                  YEARS.<br>
+                  ANY VIOLATION IS PUNISHABLE BY LAW. VALID ANYWHERE IN THE PHILIPPINES.
                 </div>
-                <div class="vfield">
-                  <label>NAME:</label>
-                  <div class="vvalue">${esc(fullName.toUpperCase())}</div>
-                </div>
-                <div class="vfield">
-                  <label>TYPE OF DISABILITY:</label>
-                  <div class="vvalue">${esc(c.disabilityType || '—')}</div>
-                </div>
-                <div class="vfield">
-                  <label>DATE OF BIRTH:</label>
-                  <div class="vvalue vsmall">${esc(fmtDay(c.birthdate))}</div>
-                </div>
-                <div class="vfield">
-                  <label>SEX:</label>
-                  <div class="vvalue">${esc(c.sex || '—')}</div>
+                <div class="vbackbox">
+                  <div class="vbacktitle">IN CASE OF EMERGENCY, PLEASE NOTIFY:</div>
+                  <div class="vbackfields">
+                    <div class="vbackfield">Name:<span>${esc(c.emergencyName || '—')}</span></div>
+                    <div class="vbackfield">Contact No.:<span>${esc(c.emergencyContact || '—')}</span></div>
+                    <div class="vbackfield">Address:<span>${esc(c.address || '—')}</span></div>
+                    <div class="vbackfield">Blood type:<span>${esc(c.bloodType || '—')}</span></div>
+                    <div class="vbackfield">Date issued:<span>${esc(fmtDay(c.dateIssued))}</span></div>
+                    <div class="vbackfield">Valid until:<span>${esc(account.validUntil || '—')}</span></div>
+                  </div>
+                  <div class="vauth">
+                    ____________________________<br>
+                    AUTHORIZED SIGNATURE
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-
-          <div class="vcard vcard-back"${bgStyle}>
-            <div class="vnotice">
-              THE HOLDER OF THIS CARD IS A PERSON WITH DISABILITY AND IS ENTITLED TO ALL BENEFITS AND
-              PRIVILEGES IN ACCORDANCE WITH REPUBLIC ACTS 9442 AND 10754 NON-TRANSFERABLE. VALID FOR 3
-              YEARS.<br>
-              ANY VIOLATION IS PUNISHABLE BY LAW. VALID ANYWHERE IN THE PHILIPPINES.
-            </div>
-            <div class="vbackbox">
-              <div class="vbacktitle">IN CASE OF EMERGENCY, PLEASE NOTIFY:</div>
-              <div class="vbackfields">
-                <div class="vbackfield">Name:<span>${esc(c.emergencyName || '—')}</span></div>
-                <div class="vbackfield">Contact No.:<span>${esc(c.emergencyContact || '—')}</span></div>
-                <div class="vbackfield">Address:<span>${esc(c.address || '—')}</span></div>
-                <div class="vbackfield">Blood type:<span>${esc(c.bloodType || '—')}</span></div>
-                <div class="vbackfield">Date issued:<span>${esc(fmtDay(c.dateIssued))}</span></div>
-                <div class="vbackfield">Valid until:<span>${esc(account.validUntil || '—')}</span></div>
-              </div>
-              <div class="vauth">
-                ____________________________<br>
-                AUTHORIZED SIGNATURE
-              </div>
-            </div>
+          <div class="vcard-controls">
+            <button type="button" class="vcard-flip-btn" id="vcardFlipBtn">⟳ Flip card</button>
+            <span class="vcard-hint">drag to rotate</span>
           </div>`;
       }
 
@@ -420,6 +428,9 @@
 
         resultContent.innerHTML = contentHtml;
 
+        // Wire up the 3D flip / drag-rotate card once it is in the DOM.
+        if (state === 'success' && data && data.card) initCard3D();
+
         if (state === 'waiting') {
           resultHint.textContent = "Start a verification to see the result.";
         } else if (state === 'success' || state === 'failed') {
@@ -427,6 +438,87 @@
         } else {
           resultHint.textContent = " ";
         }
+      }
+
+      // 3D DIGITAL ID CARD — flip on button / click, drag to rotate in 3D.
+      // Mirrors the admin console's DigitalIdCard interaction so a third party
+      // sees the same tactile card the admin printed.
+      function initCard3D() {
+        const stage = document.getElementById('vcard3d');
+        const inner = document.getElementById('vcardInner');
+        const flipBtn = document.getElementById('vcardFlipBtn');
+        if (!stage || !inner) return;
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let flipped = false;
+        let rotX = 0, rotY = 0;       // current drag rotation (deg)
+        let dragging = false;
+        let startX = 0, startY = 0;
+        let startRotX = 0, startRotY = 0;
+
+        function applyTransform() {
+          const y = flipped ? rotY + 180 : rotY;
+          inner.style.transform = `rotateX(${rotX}deg) rotateY(${y}deg)`;
+        }
+
+        function setFlipped(next) {
+          flipped = !!next;
+          // snap the free rotation back to flat on a flip so the back faces
+          // the viewer squarely instead of at a weird tilt.
+          rotX = 0; rotY = 0;
+          inner.style.transition = reduceMotion ? 'none' : 'transform .6s cubic-bezier(.2,.75,.25,1)';
+          applyTransform();
+        }
+
+        function onFlip(e) {
+          if (e) e.stopPropagation();
+          setFlipped(!flipped);
+        }
+
+        if (flipBtn) flipBtn.addEventListener('click', onFlip);
+        // Clicking the card itself also flips it (handy on touch).
+        stage.addEventListener('click', function (e) {
+          // Don't flip if the user was dragging — a tiny move means a tap.
+          if (dragging) return;
+          onFlip(e);
+        });
+
+        function pointerDown(e) {
+          dragging = true;
+          const p = e.touches ? e.touches[0] : e;
+          startX = p.clientX; startY = p.clientY;
+          startRotX = rotX; startRotY = rotY;
+          inner.style.transition = 'none';
+          stage.setPointerCapture && stage.setPointerCapture(e.pointerId);
+        }
+
+        function pointerMove(e) {
+          if (!dragging) return;
+          const p = e.touches ? e.touches[0] : e;
+          const dx = p.clientX - startX;
+          const dy = p.clientY - startY;
+          // sensitivity: full card width ≈ 180°
+          rotY = startRotY + dx * 0.5;
+          rotX = Math.max(-25, Math.min(25, startRotX - dy * 0.3));
+          applyTransform();
+          if (e.cancelable) e.preventDefault();
+        }
+
+        function pointerUp() {
+          if (!dragging) return;
+          dragging = false;
+          // ease the tilt back to flat; keep the chosen face.
+          rotX = 0; rotY = 0;
+          inner.style.transition = reduceMotion ? 'none' : 'transform .5s cubic-bezier(.2,.75,.25,1)';
+          applyTransform();
+        }
+
+        stage.addEventListener('mousedown', pointerDown);
+        stage.addEventListener('touchstart', pointerDown, { passive: true });
+        window.addEventListener('mousemove', pointerMove);
+        window.addEventListener('touchmove', pointerMove, { passive: false });
+        window.addEventListener('mouseup', pointerUp);
+        window.addEventListener('touchend', pointerUp);
       }
 
       // VALIDATE MANUAL ID
