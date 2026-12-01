@@ -450,6 +450,12 @@
 
       var profileUpdate = await user.from('profiles').update(profilePatch).eq('id', userId);
       if (profileUpdate.error) throw new Error('profiles update: ' + profileUpdate.error.message);
+      // RLS can let an UPDATE "succeed" with zero rows (no error, no match).
+      // That would leave profiles.application_status untouched and the verify
+      // RPC would keep returning the old decision — fail loudly instead.
+      if (!profileUpdate.data || !profileUpdate.data.length) {
+        throw new Error('profiles update matched no rows. Admin UPDATE policy on public.profiles may be missing — apply migration 016.');
+      }
 
       // A rejected holder must not still get through by tapping the old tag.
       if (nextStatus === 'Rejected') await clearNfcBinding(userId);

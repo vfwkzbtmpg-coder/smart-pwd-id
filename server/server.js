@@ -545,6 +545,15 @@ app.put('/api/applications/:id', async (req, res) => {
   const now = new Date().toISOString();
 
   try {
+    // Only an administrator may approve or reject. Resolve the caller from
+    // their Supabase access token (never trust the body). Without this check
+    // anyone who can reach the API could flip any application's status.
+    const caller = await resolveCaller(req);
+    if (!caller) return res.status(401).json({ ok: false, message: 'Please log in again.' });
+    if (caller.role !== 'admin') {
+      return res.status(403).json({ ok: false, message: 'Only an administrator can review applications.' });
+    }
+
     // 1. Load current application row (we need user_id + any existing disability info)
     const { data: current, error: curErr } = await supabase
       .from('pwd_applications')
