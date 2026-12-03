@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PWD Dashboard | Smart PWD ID</title>
   <link rel="stylesheet" href="css/style.css">
   <style>
@@ -91,6 +91,32 @@
     @media (max-width: 560px) {
       #messagesPanel .msg-composer { grid-template-columns: 1fr; }
       #messagesPanel .msg > div { max-width: 92%; }
+    }
+
+    /* ---------- iPhone / Android dimensions ---------- */
+
+    /* The document overlay is full-bleed, so its close button has to clear
+       the notch and its caption the home indicator. This page sets
+       viewport-fit=cover, which is what makes the insets non-zero. */
+    .doc-lightbox {
+      padding-top: calc(40px + env(safe-area-inset-top));
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+      padding-left: calc(24px + env(safe-area-inset-left));
+      padding-right: calc(24px + env(safe-area-inset-right));
+    }
+    .doc-lightbox .lb-close {
+      top: calc(18px + env(safe-area-inset-top));
+      right: calc(22px + env(safe-area-inset-right));
+    }
+    .doc-lightbox .lb-caption {
+      bottom: calc(18px + env(safe-area-inset-bottom));
+    }
+
+    /* The composer field is 14px, below the 16px at which iOS Safari stops
+       zooming on focus. The shared stylesheet's coarse-pointer rule cannot
+       win here because this selector carries an ID. */
+    @media (pointer: coarse) {
+      #messagesPanel .msg-composer textarea { font-size: 16px; }
     }
   </style>
 </head>
