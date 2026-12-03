@@ -3192,6 +3192,43 @@ body.dark-mode .chart-bar:hover::after {
   padding-bottom: 8px;
 }
 
+/* ---------- QR hand-off: fill Required Documents from a phone camera ---------- */
+.qr-panel {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border: 1px dashed var(--line);
+  background: #f7faff;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+.qr-panel-copy { flex: 1 1 260px; min-width: 0; }
+.qr-panel-copy b { display: block; font-size: 14px; margin-bottom: 4px; }
+.qr-panel-copy small { display: block; color: var(--muted); font-size: 12px; }
+.qr-panel-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.qr-code {
+  flex: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  line-height: 0;
+}
+.qr-code canvas,
+.qr-code img { display: block; }
+.qr-status { margin: 10px 0 0; font-size: 12px; color: var(--muted); min-height: 16px; }
+.qr-status.ok { color: var(--green); font-weight: 700; }
+.qr-status.error { color: #8a1c1c; font-weight: 700; }
+.qr-status.wait { color: var(--blue); font-weight: 700; }
+
+@media (max-width: 768px) {
+  .qr-panel { flex-direction: column-reverse; align-items: center; text-align: center; }
+  .qr-panel-actions { justify-content: center; }
+}
+
 .upload-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

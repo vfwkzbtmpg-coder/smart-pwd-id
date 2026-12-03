@@ -197,6 +197,19 @@
 
           <h3 class="form-section-heading">Required Documents</h3>
 
+          <div class="qr-panel" id="qrPanel">
+            <div class="qr-panel-copy">
+              <b>Or send them from your phone camera</b>
+              <small>Scan the code with your phone, then take or choose each document. Anything you send appears in the list below.</small>
+              <div class="qr-panel-actions">
+                <button type="button" class="btn light" id="qrShowBtn">Show QR code</button>
+                <button type="button" class="btn light" id="qrStopBtn" hidden>Stop</button>
+              </div>
+              <p class="qr-status" id="qrStatus" role="status" aria-live="polite"></p>
+            </div>
+            <div class="qr-code" id="qrCode" hidden></div>
+          </div>
+
           <div class="upload-grid">
             <div class="form-group upload-group">
               <label for="medical-cert">Medical Certificate <small>Upload proof of disability from your physician.</small></label>
@@ -264,6 +277,7 @@
 
   <!-- Global JavaScript -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="src/api-client.js"></script>
   <script>
     (function () {
@@ -331,6 +345,10 @@
           return;
         }
 
+        // Documents pushed from the phone through the QR session below.
+        // Keyed by slot id, e.g. { 'medical-cert': { name: '…', dataUrl: 'data:…' } }.
+        var phoneFiles = {};
+
         // --------------- FILE UPLOAD LABEL SYNC ---------------
         document.querySelectorAll('.upload-group input[type="file"]').forEach(function (input) {
           var uploadLabel = input.previousElementSibling;
@@ -339,12 +357,146 @@
           }
           input.addEventListener('change', function () {
             var fileNameEl = this.previousElementSibling.querySelector('.file-name');
+            // A file picked here is the newest choice for this slot, so it
+            // replaces anything the phone sent earlier.
+            if (this.files.length > 0) delete phoneFiles[this.id];
             if (!fileNameEl) return;
             fileNameEl.textContent = (this.files.length > 0)
               ? this.files[0].name
               : 'No file chosen';
           });
         });
+
+        // --------------- PHONE UPLOAD VIA QR ---------------
+        // The form shows a QR code; the phone opens qr-upload.html with the
+        // session token and pushes each document back through Supabase. This
+        // side polls until the documents arrive, then feeds them into the
+        // normal submit payload — no extra field on the application row.
+        var qrPanel   = document.getElementById('qrPanel');
+        var qrShowBtn = document.getElementById('qrShowBtn');
+        var qrStopBtn = document.getElementById('qrStopBtn');
+        var qrStatus  = document.getElementById('qrStatus');
+        var qrCodeBox = document.getElementById('qrCode');
+        var qrToken   = null;
+        var qrTimer   = null;
+
+        // Enough entropy that the token cannot be guessed while it is live.
+        function newQrToken() {
+          var bytes = new Uint8Array(24);
+          (window.crypto || window.msCrypto).getRandomValues(bytes);
+          return Array.prototype.map
+            .call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); })
+            .join('');
+        }
+
+        function qrSetStatus(text, tone) {
+          qrStatus.textContent = text || '';
+          qrStatus.className = 'qr-status' + (tone ? ' ' + tone : '');
+        }
+
+        function qrStop(message) {
+          if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
+          qrShowBtn.hidden = false;
+          qrShowBtn.textContent = 'Show QR code';
+          qrStopBtn.hidden = true;
+          if (message) qrSetStatus(message, '');
+        }
+
+        // Hand a document the phone sent into the matching upload row.
+        function qrApplyPhoneFile(file) {
+          if (!file || !file.slot) return;
+          phoneFiles[file.slot] = { name: file.file_name || 'Phone upload', dataUrl: file.data_url };
+
+          var input = document.getElementById(file.slot);
+          if (!input) return;
+          var label = input.previousElementSibling;
+          var fileNameEl = label && label.querySelector('.file-name');
+          if (fileNameEl) fileNameEl.textContent = 'From phone: ' + phoneFiles[file.slot].name;
+        }
+
+        async function qrPoll() {
+          if (!qrToken) return;
+          try {
+            var res = await window.supabase.rpc('qr_upload_take', { p_token: qrToken });
+            var payload = res && res.data;
+            if (res && res.error) throw res.error;
+            if (!payload || payload.ok !== true) return;
+
+            var incoming = payload.files || [];
+            if (!incoming.length) return;
+
+            incoming.forEach(qrApplyPhoneFile);
+            qrSetStatus(
+              incoming.length + (incoming.length === 1 ? ' document received from your phone.' : ' documents received from your phone.'),
+              'ok'
+            );
+          } catch (_) {
+            // A dropped poll is expected on flaky mobile networks — the next
+            // tick picks the documents up.
+          }
+        }
+
+        async function qrStart() {
+          qrStop();
+          qrShowBtn.disabled = true;
+          qrSetStatus('Preparing the QR code…', '');
+
+          try {
+            qrToken = newQrToken();
+            var res = await window.supabase.rpc('qr_upload_start', { p_token: qrToken });
+            var payload = res && res.data;
+            if (res && res.error) throw res.error;
+            if (!payload || payload.ok !== true) {
+              throw new Error((payload && payload.message) || 'Could not start the upload session.');
+            }
+          } catch (err) {
+            qrShowBtn.disabled = false;
+            qrSetStatus(err && err.message ? err.message : 'Could not start the upload session.', 'error');
+            return;
+          }
+
+          var link = new URL('qr-upload.html', window.location.href);
+          link.searchParams.set('t', qrToken);
+
+          qrCodeBox.replaceChildren();
+          if (typeof window.QRCode !== 'function') {
+            qrShowBtn.disabled = false;
+            qrSetStatus('The QR generator did not load. Refresh the page and try again.', 'error');
+            return;
+          }
+          new window.QRCode(qrCodeBox, {
+            text: link.href,
+            width: 176,
+            height: 176,
+            colorDark: '#152a47',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+
+          qrCodeBox.hidden = false;
+          qrShowBtn.hidden = true;
+          qrShowBtn.disabled = false;
+          qrStopBtn.hidden = false;
+          qrSetStatus('Scan this with your phone camera. It stays valid for 30 minutes.', 'wait');
+
+          qrTimer = setInterval(qrPoll, 3000);
+          qrPoll();
+        }
+
+        if (qrPanel && qrShowBtn) {
+          qrShowBtn.addEventListener('click', qrStart);
+          qrStopBtn.addEventListener('click', function () {
+            var closing = qrToken;
+            qrToken = null;
+            qrStop('Stopped. Show a new QR code when you are ready.');
+            qrCodeBox.hidden = true;
+            qrCodeBox.replaceChildren();
+            if (closing) {
+              try { window.supabase.rpc('qr_upload_close', { p_token: closing }); } catch (_) {}
+            }
+          });
+          window.addEventListener('pagehide', function () { qrToken = null; });
+        }
 
         // --------------- SUBMIT APPLICATION (REAL — Supabase) ---------------
         var form   = document.getElementById('application-form');
@@ -465,17 +617,30 @@
             var fileNames = {};
             var fileIds = ['medical-cert','valid-id','old-id','affidavit','picture','signature'];
             for (var i = 0; i < fileIds.length; i++) {
-              var inp = document.getElementById(fileIds[i]);
+              var slotId = fileIds[i];
+              var inp = document.getElementById(slotId);
               if (inp && inp.files && inp.files.length) {
                 var chosen = inp.files[0];
-                fileNames[fileIds[i]] = chosen.name;
+                fileNames[slotId] = chosen.name;
                 try {
                   var shrunk = await shrinkImage(chosen);
-                  files[fileIds[i]] = shrunk || await readFileAsDataUrl(chosen);
+                  files[slotId] = shrunk || await readFileAsDataUrl(chosen);
                 } catch (e) {
-                  files[fileIds[i]] = '';
+                  files[slotId] = '';
                 }
+              } else if (phoneFiles[slotId]) {
+                // This one arrived from the phone through the QR session.
+                files[slotId] = phoneFiles[slotId].dataUrl;
+                fileNames[slotId] = phoneFiles[slotId].name;
               }
+            }
+
+            // The documents are on this side now, so retire the phone's link.
+            if (qrToken) {
+              var doneToken = qrToken;
+              qrToken = null;
+              qrStop();
+              try { window.supabase.rpc('qr_upload_close', { p_token: doneToken }); } catch (_) {}
             }
 
             // ---- Submit via LOCAL SERVER proxy ----
