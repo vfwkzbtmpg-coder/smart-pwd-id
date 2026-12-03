@@ -405,6 +405,22 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def end_headers(self):
+        # The admin console runs on a different origin from this service
+        # (GitHub Pages, or a dev server on another port). Without this the
+        # browser discards every response before the caller can read it, which
+        # surfaces in the console as "the NFC reader service is not running".
+        self.send_header("Access-Control-Allow-Origin", "*")
+        BaseHTTPRequestHandler.end_headers(self)
+
+    def do_OPTIONS(self):
+        # Posting JSON triggers a preflight, so it has to be answered here.
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
     def send_json(self, obj, code=200):
         b = json.dumps(obj).encode()
         self.send_response(code)
