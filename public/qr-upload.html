@@ -74,6 +74,36 @@
     .state.fail { color: #8a1c1c; font-weight: 700; }
     .doc.sent { border-color: #b7e6cd; background: #f7fdfa; }
     footer { text-align: center; font-size: 12px; color: var(--muted); padding: 6px 18px 0; }
+
+    /* ---------- Signature draw pad ---------- */
+    .pad-wrap {
+      position: relative;
+      border: 1px dashed #c3d0e0;
+      border-radius: 12px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .pad {
+      display: block;
+      width: 100%;
+      height: 180px;
+      /* Stops the page scrolling underneath the finger while drawing. */
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .pad-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #9aa9bd;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .pad-wrap.drawn .pad-hint { display: none; }
+    .pad-actions { display: flex; gap: 10px; margin-top: 10px; }
+
     @media (prefers-reduced-motion: no-preference) {
       .doc { transition: border-color .2s ease, background .2s ease; }
     }
@@ -103,14 +133,15 @@
   var SUPABASE_ANON_KEY =
     'sb_publishable_dKUs94y6AVkpr3LobPq1eQ_48Oeu-i7';
 
-  // Must match the slots the application form expects.
+  // Must match the slots the application form expects. The signature is drawn
+  // on a pad rather than photographed, so it carries its own hint text.
   var SLOTS = [
     { id: 'medical-cert', title: 'Medical Certificate', hint: 'Proof of disability from your physician.' },
     { id: 'valid-id',     title: 'Valid ID / Document', hint: 'Birth certificate or current valid ID.' },
     { id: 'old-id',       title: 'Old ID (Optional)',   hint: 'If renewing, your previous PWD ID.' },
     { id: 'affidavit',    title: 'Affidavit of Loss',   hint: 'Notarised document if the ID was lost or stolen.' },
     { id: 'picture',      title: '2x2 Picture',         hint: 'Recent 2x2 coloured photo, white background.' },
-    { id: 'signature',    title: 'Signature',           hint: 'Clear photo of your signature on white paper.' }
+    { id: 'signature',    title: 'Signature',           hint: 'Sign with your finger in the box below.', pad: true }
   ];
 
   var MAX_EDGE = 1280;
@@ -144,67 +175,35 @@
 
   setNotice('This link is ready. Pick each document below.', 'wait');
 
-  // ---------- build the document list ----------
-  var inputs = {};
+  // ---------- sending ----------
+  function fail(state, err, fallback) {
+    state.className = 'state fail';
+    state.textContent = (err && err.message) ? err.message : fallback;
+  }
 
-  SLOTS.forEach(function (slot) {
-    var card = document.createElement('section');
-    card.className = 'doc';
-    card.id = 'doc-' + slot.id;
-
-    var h = document.createElement('h2');
-    h.textContent = slot.title;
-    var p = document.createElement('p');
-    p.textContent = slot.hint;
-
-    var row = document.createElement('div');
-    row.className = 'row';
-
-    var shootBtn = document.createElement('button');
-    shootBtn.type = 'button';
-    shootBtn.className = 'btn primary';
-    shootBtn.textContent = 'Take photo';
-
-    var pickBtn = document.createElement('button');
-    pickBtn.type = 'button';
-    pickBtn.className = 'btn';
-    pickBtn.textContent = 'Choose file';
-
-    var fileInput = document.createElement('input');
-    fileInput.type = 'file';
-    fileInput.accept = 'image/*,.pdf';
-
-    var shootInput = document.createElement('input');
-    shootInput.type = 'file';
-    shootInput.accept = 'image/*';
-    shootInput.setAttribute('capture', 'environment');
-
-    var state = document.createElement('div');
-    state.className = 'state';
-    state.setAttribute('role', 'status');
-    state.setAttribute('aria-live', 'polite');
-
-    row.appendChild(shootBtn);
-    row.appendChild(pickBtn);
-    card.appendChild(h);
-    card.appendChild(p);
-    card.appendChild(row);
-    card.appendChild(state);
-    card.appendChild(fileInput);
-    card.appendChild(shootInput);
-    docList.appendChild(card);
-
-    inputs[slot.id] = { file: fileInput, shoot: shootInput };
-
-    shootBtn.addEventListener('click', function () { shootInput.click(); });
-    pickBtn.addEventListener('click', function () { fileInput.click(); });
-    shootInput.addEventListener('change', function () {
-      if (this.files && this.files[0]) send(slot, this.files[0], card, state);
-    });
-    fileInput.addEventListener('change', function () {
-      if (this.files && this.files[0]) send(slot, this.files[0], card, state);
-    });
-  });
+  // Push one finished document through the phone's token.
+  async function pushDocument(slot, dataUrl, fileName, card, state) {
+    state.className = 'state busy';
+    state.textContent = 'Sending ' + fileName + '\u2026';
+    try {
+      var res = await sb.rpc('qr_upload_put', {
+        p_token: token,
+        p_slot: slot.id,
+        p_file_name: fileName,
+        p_data_url: dataUrl
+      });
+      var payload = res && res.data;
+      if (res && res.error) throw new Error(res.error.message || 'Upload failed.');
+      if (!payload || payload.ok !== true) {
+        throw new Error((payload && payload.message) || 'Upload failed.');
+      }
+      card.classList.add('sent');
+      state.className = 'state done';
+      state.textContent = 'Sent to your computer: ' + fileName;
+    } catch (err) {
+      fail(state, err, 'Could not send that file. Please try again.');
+    }
+  }
 
   // ---------- image handling ----------
   function readAsDataUrl(file) {
@@ -245,37 +244,232 @@
     });
   }
 
-  // ---------- send one document ----------
-  function send(slot, file, card, state) {
+  async function sendFile(slot, file, card, state) {
     state.className = 'state busy';
-    state.textContent = 'Sending ' + file.name + '\u2026';
+    state.textContent = 'Preparing ' + file.name + '\u2026';
 
-    (async function () {
-      var dataUrl = null;
-      try { dataUrl = await shrinkImage(file); } catch (_) { dataUrl = null; }
-      if (!dataUrl) dataUrl = await readAsDataUrl(file);
+    var dataUrl = null;
+    try { dataUrl = await shrinkImage(file); } catch (_) { dataUrl = null; }
+    if (!dataUrl) {
+      try { dataUrl = await readAsDataUrl(file); } catch (err) {
+        fail(state, err, 'That file could not be read. Please try another.');
+        return;
+      }
+    }
+    pushDocument(slot, dataUrl, file.name, card, state);
+  }
 
-      var res = await sb.rpc('qr_upload_put', {
-        p_token: token,
-        p_slot: slot.id,
-        p_file_name: file.name,
-        p_data_url: dataUrl
-      });
+  // ---------- signature draw pad ----------
+  // Drawn with a finger or a stylus. The strokes are kept on a transparent
+  // canvas so the printed card shows the signature over its own background.
+  function buildSignaturePad(slot, card, state) {
+    var wrap = document.createElement('div');
+    wrap.className = 'pad-wrap';
 
-      var payload = res && res.data;
-      if (res && res.error) throw new Error(res.error.message || 'Upload failed.');
-      if (!payload || payload.ok !== true) {
-        throw new Error((payload && payload.message) || 'Upload failed.');
+    var pad = document.createElement('canvas');
+    pad.className = 'pad';
+    pad.setAttribute('aria-label', 'Signature pad. Draw your signature here.');
+
+    var hint = document.createElement('div');
+    hint.className = 'pad-hint';
+    hint.textContent = 'Sign here';
+
+    var actions = document.createElement('div');
+    actions.className = 'pad-actions';
+
+    var clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn';
+    clearBtn.textContent = 'Clear';
+
+    var sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'btn primary';
+    sendBtn.textContent = 'Send signature';
+    sendBtn.disabled = true;
+
+    actions.appendChild(clearBtn);
+    actions.appendChild(sendBtn);
+    wrap.appendChild(pad);
+    wrap.appendChild(hint);
+    card.appendChild(wrap);
+    card.appendChild(actions);
+
+    var ctx = pad.getContext('2d');
+    var drawing = false;
+    var lastX = 0;
+    var lastY = 0;
+
+    // Backing store is sized in device pixels so the stroke is sharp on a
+    // retina phone screen, while CSS keeps the pad at a comfortable height.
+    function sizePad(preserve) {
+      var dpr = window.devicePixelRatio || 1;
+      var rect = pad.getBoundingClientRect();
+      if (!rect.width) return;
+
+      var snapshot = null;
+      if (preserve && pad.width && pad.height) {
+        snapshot = document.createElement('canvas');
+        snapshot.width = pad.width;
+        snapshot.height = pad.height;
+        snapshot.getContext('2d').drawImage(pad, 0, 0);
       }
 
-      card.classList.add('sent');
-      state.className = 'state done';
-      state.textContent = 'Sent to your computer: ' + file.name;
-    })().catch(function (err) {
-      state.className = 'state fail';
-      state.textContent = (err && err.message) ? err.message : 'Could not send that file. Please try again.';
+      pad.width = Math.round(rect.width * dpr);
+      pad.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#14243a';
+
+      if (snapshot) ctx.drawImage(snapshot, 0, 0, rect.width, rect.height);
+    }
+
+    sizePad(false);
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { sizePad(true); }, 150);
+    });
+
+    function pointFrom(evt) {
+      var rect = pad.getBoundingClientRect();
+      return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+    }
+
+    function start(evt) {
+      drawing = true;
+      var p = pointFrom(evt);
+      lastX = p.x;
+      lastY = p.y;
+      // A tap should leave a dot, not nothing.
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fill();
+      markDrawn();
+    }
+
+    function move(evt) {
+      if (!drawing) return;
+      var p = pointFrom(evt);
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      lastX = p.x;
+      lastY = p.y;
+    }
+
+    function end() { drawing = false; }
+
+    function markDrawn() {
+      if (wrap.classList.contains('drawn')) return;
+      wrap.classList.add('drawn');
+      sendBtn.disabled = false;
+    }
+
+    function hasInk() { return wrap.classList.contains('drawn'); }
+
+    pad.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (pad.setPointerCapture) { try { pad.setPointerCapture(e.pointerId); } catch (_) {} }
+      start(e);
+    });
+    pad.addEventListener('pointermove', move);
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+    pad.addEventListener('pointerleave', end);
+
+    clearBtn.addEventListener('click', function () {
+      ctx.clearRect(0, 0, pad.width, pad.height);
+      wrap.classList.remove('drawn');
+      sendBtn.disabled = true;
+      state.className = 'state';
+      state.textContent = '';
+    });
+
+    sendBtn.addEventListener('click', function () {
+      if (!hasInk()) return;
+      // Exported as PNG so the signature keeps a transparent background and
+      // sits cleanly over the card artwork.
+      var dataUrl;
+      try {
+        dataUrl = pad.toDataURL('image/png');
+      } catch (err) {
+        fail(state, err, 'Could not read the signature. Please try again.');
+        return;
+      }
+      pushDocument(slot, dataUrl, 'signature.png', card, state);
     });
   }
+
+  // ---------- build the document list ----------
+  SLOTS.forEach(function (slot) {
+    var card = document.createElement('section');
+    card.className = 'doc';
+    card.id = 'doc-' + slot.id;
+
+    var h = document.createElement('h2');
+    h.textContent = slot.title;
+    var p = document.createElement('p');
+    p.textContent = slot.hint;
+
+    var state = document.createElement('div');
+    state.className = 'state';
+    state.setAttribute('role', 'status');
+    state.setAttribute('aria-live', 'polite');
+
+    card.appendChild(h);
+    card.appendChild(p);
+    docList.appendChild(card);
+
+    if (slot.pad) {
+      buildSignaturePad(slot, card, state);
+      card.appendChild(state);
+      return;
+    }
+
+    var row = document.createElement('div');
+    row.className = 'row';
+
+    var shootBtn = document.createElement('button');
+    shootBtn.type = 'button';
+    shootBtn.className = 'btn primary';
+    shootBtn.textContent = 'Take photo';
+
+    var pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'btn';
+    pickBtn.textContent = 'Choose file';
+
+    var fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*,.pdf';
+
+    var shootInput = document.createElement('input');
+    shootInput.type = 'file';
+    shootInput.accept = 'image/*';
+    shootInput.setAttribute('capture', 'environment');
+
+    row.appendChild(shootBtn);
+    row.appendChild(pickBtn);
+    card.appendChild(row);
+    card.appendChild(state);
+    card.appendChild(fileInput);
+    card.appendChild(shootInput);
+
+    shootBtn.addEventListener('click', function () { shootInput.click(); });
+    pickBtn.addEventListener('click', function () { fileInput.click(); });
+    shootInput.addEventListener('change', function () {
+      if (this.files && this.files[0]) sendFile(slot, this.files[0], card, state);
+    });
+    fileInput.addEventListener('change', function () {
+      if (this.files && this.files[0]) sendFile(slot, this.files[0], card, state);
+    });
+  });
 })();
 </script>
 </body>
