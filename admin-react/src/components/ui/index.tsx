@@ -191,6 +191,15 @@ export function safeText(v: unknown): string {
 type DocKind = 'image' | 'pdf' | 'other';
 
 function docKind(url: string): DocKind {
+  // Applicant uploads are stored inline as data: URIs, so there is no file
+  // extension to match on — the MIME type is the only clue to the format.
+  const data = /^data:([^;,]+)/i.exec(url);
+  if (data) {
+    const mime = data[1].toLowerCase();
+    if (mime.startsWith('image/')) return 'image';
+    if (mime === 'application/pdf') return 'pdf';
+    return 'other';
+  }
   const path = url.split(/[?#]/)[0].toLowerCase();
   if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)$/.test(path)) return 'image';
   if (/\.pdf$/.test(path)) return 'pdf';
