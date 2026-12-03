@@ -361,20 +361,94 @@
           if (b < 1024*1024) return (b/1024).toFixed(1) + " KB";
           return (b/1024/1024).toFixed(2) + " MB";
         }
-        function approximateBase64Size(dataUrl) {
-          if (!dataUrl || typeof dataUrl !== "string") return 0;
-          const comma = dataUrl.indexOf(",");
-          const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-          const padding = (base64.match(/=+$/) || [""])[0].length;
-          return Math.floor(base64.length * 3 / 4) - padding;
-        }
-        function fileToDataUrl(file) {
-          return new Promise(function (resolve, reject) {
-            const r = new FileReader();
-            r.onload = function () { resolve(String(r.result || "")); };
-            r.onerror = function () { reject(r.error || new Error("File read error")); };
-            r.readAsDataURL(file);
+        // A video is far too large for browser storage (roughly a 5 MB quota),
+        // so the file itself is written into public/fsl-videos/ by the server
+        // and only its path is kept in the record. The server names the file
+        // after the sentence, which is how the overlay matches clip to sentence.
+        async function uploadClipToServer(file, sentence) {
+          const extMatch = /\.(mp4|webm|mov|m4v|ogv)$/i.exec(file.name || "");
+          const ext = extMatch ? extMatch[0].toLowerCase() : ".mp4";
+          const url = "/api/fsl-videos?sentence=" + encodeURIComponent(sentence) +
+            "&ext=" + encodeURIComponent(ext);
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file
           });
+          if (res.status === 404) {
+            throw new Error("The local server is not running. Start it with \"npm start\" in the project folder, then open http://localhost:3000/fsl-library.html.");
+          }
+          const body = await res.json().catch(function () { return {}; });
+          if (!res.ok || !body.ok) throw new Error(body.message || ("Upload failed (HTTP " + res.status + ")"));
+          return body;
+        }
+
+        async function deleteClipFromServer(fileName) {
+          if (!fileName) return;
+          const res = await fetch("/api/fsl-videos?file=" + encodeURIComponent(fileName), { method: "DELETE" });
+          if (!res.ok) {
+            const body = await res.json().catch(function () { return {}; });
+            throw new Error(body.message || ("Delete failed (HTTP " + res.status + ")"));
+          }
+        }
+
+        // Records live in localStorage, so a clip dropped straight into
+        // public/fsl-videos/ never appeared in this table. Import those files so
+        // the library shows what the folder actually holds. A folder clip is
+        // authoritative for its sentence, matching the precedence js/app.js uses
+        // when it picks a video to play.
+        async function syncFromServer() {
+          let clips = [];
+          try {
+            const res = await fetch("/api/fsl-videos", { cache: "no-store" });
+            if (!res.ok) return;
+            const body = await res.json();
+            clips = Array.isArray(body.videos) ? body.videos : [];
+          } catch (_) { return; }
+          if (!clips.length) return;
+
+          const all = readAll();
+          let changed = false;
+          clips.forEach(function (clip) {
+            const norm = normSentence(clip.sentence);
+            if (!norm) return;
+            const file = decodeURIComponent(String(clip.video_url || "").split("/").pop() || "");
+            const fields = {
+              videoUrl: clip.video_url || "",
+              videoName: file,
+              videoSize: clip.bytes || 0,
+              is_default: !!clip.is_default,
+              from_folder: true
+            };
+            const idx = all.findIndex(function (r) { return normSentence(r.sentence) === norm; });
+            if (idx >= 0) {
+              const cur = all[idx];
+              const stale = cur.videoUrl !== fields.videoUrl ||
+                cur.videoSize !== fields.videoSize ||
+                !!cur.is_default !== fields.is_default ||
+                !cur.from_folder;
+              if (stale) { all[idx] = Object.assign({}, cur, fields); changed = true; }
+            } else {
+              // No record exists for this sentence, so use the file's own
+              // timestamp. If the server does not report one, leave it blank
+              // rather than stamping today's date.
+              const stamp = clip.modified_at || "";
+              all.push(Object.assign({
+                id: uid(),
+                sentence: clip.sentence,
+                language: "FSL",
+                category: "Information",
+                videoType: "",
+                created_at: stamp,
+                updated_at: stamp
+              }, fields));
+              changed = true;
+            }
+          });
+
+          if (!changed) return;
+          try { writeAll(all); } catch (_) { return; }
+          render();
         }
 
         // ----- Demo seed -----
@@ -506,7 +580,7 @@
             return;
           }
           if (file.size > 100 * 1024 * 1024) {
-            alert("Video is too large. Max 100 MB per file for LocalStorage compatibility (" + fmtBytes(file.size) + ").");
+            alert("Video is too large. Max 100 MB per file (" + fmtBytes(file.size) + ").");
             return;
           }
           currentFile = file;
@@ -558,32 +632,33 @@
             }
             const language = (langSel && LANGS.indexOf(langSel.value) >= 0) ? langSel.value : "FSL";
             const category = (catSel && CATEGORIES.indexOf(catSel.value) >= 0) ? catSel.value : "Information";
-            let videoDataUrl = existingVideoInp ? existingVideoInp.value || "" : "";
+            let videoUrl = existingVideoInp ? existingVideoInp.value || "" : "";
             let videoType = "";
             let videoName = "";
             let videoSize = 0;
 
             if (currentFile) {
               try {
-                saveLabel.textContent = "Encoding video…";
-                videoDataUrl = await fileToDataUrl(currentFile);
+                saveLabel.textContent = "Uploading video…";
+                const uploaded = await uploadClipToServer(currentFile, sentence);
+                videoUrl = uploaded.video_url;
+                videoName = uploaded.file;
+                videoSize = uploaded.bytes || currentFile.size;
                 videoType = currentFile.type || "";
-                videoName = currentFile.name;
-                videoSize = currentFile.size;
               } catch (e) {
-                alert("Unable to read video file: " + String(e && e.message ? e.message : e));
+                alert("Unable to upload video: " + String(e && e.message ? e.message : e));
                 return;
               } finally {
                 saveLabel.textContent = "Save to Library";
               }
             }
 
-            if (!videoDataUrl && !editingId) {
+            if (!videoUrl && !editingId) {
               alert("Please upload an FSL video file before saving.");
               return;
             }
-            if (!videoDataUrl && editingId && existingVideoInp && existingVideoInp.value) {
-              videoDataUrl = existingVideoInp.value;
+            if (!videoUrl && editingId && existingVideoInp && existingVideoInp.value) {
+              videoUrl = existingVideoInp.value;
             }
 
             const norm = normSentence(sentence);
@@ -598,28 +673,33 @@
               const idx = all.findIndex(function (r) { return r.id === editingId; });
               if (idx < 0) { alert("Entry no longer exists."); saveBtn.disabled = false; return; }
               const old = all[idx];
+              // A replaced clip would otherwise be left behind in the folder.
+              const replacedFile = (videoName && old.videoName && videoName !== old.videoName) ? old.videoName : "";
               all[idx] = {
                 id: old.id,
                 sentence: sentence,
                 language: language,
                 category: category,
-                videoDataUrl: videoDataUrl || old.videoDataUrl || "",
+                videoUrl: videoUrl || old.videoUrl || old.videoDataUrl || "",
                 videoType: videoType || old.videoType || "",
                 videoName: videoName || old.videoName || "",
                 videoSize: videoSize || old.videoSize || 0,
                 created_at: old.created_at || now,
                 updated_at: now
               };
+              if (replacedFile) {
+                deleteClipFromServer(replacedFile).catch(function () {});
+              }
             } else {
               all.unshift({
                 id: uid(),
                 sentence: sentence,
                 language: language,
                 category: category,
-                videoDataUrl: videoDataUrl,
+                videoUrl: videoUrl,
                 videoType: videoType,
                 videoName: videoName,
-                videoSize: videoSize || approximateBase64Size(videoDataUrl),
+                videoSize: videoSize,
                 created_at: now,
                 updated_at: now
               });
@@ -676,10 +756,11 @@
 
             const td1 = document.createElement("td");
             td1.className = "fsl-thumb";
-            if (r.videoDataUrl) {
+            const videoSrc = r.videoUrl || r.videoDataUrl || "";
+            if (videoSrc) {
               const v = document.createElement("video");
               v.className = "fsl-thumb-video";
-              v.src = r.videoDataUrl;
+              v.src = videoSrc;
               v.controls = false;
               v.muted = true;
               v.playsInline = true;
@@ -694,8 +775,10 @@
 
             const td2 = document.createElement("td");
             td2.className = "fsl-sentence";
+            const folderTag = r.from_folder ? '<span class="badge ver" title="Clip is stored in public/fsl-videos/">In folder</span>' : "";
+            const defaultTag = r.is_default ? '<span class="badge new" title="Plays for any sentence that has no clip of its own">Default</span>' : "";
             td2.innerHTML =
-              '<div class="fsl-sent-text">' + escapeHtml(r.sentence) + '</div>' +
+              '<div class="fsl-sent-text">' + escapeHtml(r.sentence) + ' ' + folderTag + ' ' + defaultTag + '</div>' +
               '<small class="fsl-meta">ID: ' + escapeHtml(String(r.id||"").slice(0,8)) + (r.videoName ? ' · file: ' + escapeHtml(r.videoName) : "") + (r.videoSize ? ' · ' + fmtBytes(r.videoSize) : "") + '</small>';
             tr.appendChild(td2);
 
@@ -742,7 +825,7 @@
           resetForm();
           editingId = r.id;
           idInp.value = r.id || "";
-          existingVideoInp.value = r.videoDataUrl || "";
+          existingVideoInp.value = r.videoUrl || r.videoDataUrl || "";
           sentenceInp.value = r.sentence || "";
           langSel.value = LANGS.indexOf(r.language) >= 0 ? r.language : "FSL";
           catSel.value = CATEGORIES.indexOf(r.category) >= 0 ? r.category : "Information";
@@ -751,9 +834,10 @@
           formHeading.textContent = "Edit FSL Video";
           formBadge.textContent = "Editing";
           formBadge.className = "badge success";
-          if (r.videoDataUrl && previewWrap && previewVideo) {
+          const existingSrc = r.videoUrl || r.videoDataUrl || "";
+          if (existingSrc && previewWrap && previewVideo) {
             previewWrap.hidden = false;
-            previewVideo.src = r.videoDataUrl;
+            previewVideo.src = existingSrc;
             previewVideo.muted = true;
           }
           const parts = [];
@@ -774,12 +858,16 @@
           formBadge.className = "badge";
           if (fileInput) fileInput.click();
         }
-        function onDelete(id) {
+        async function onDelete(id) {
           const r = getRow(id); if (!r) return;
           if (!confirm("Delete this FSL translation?\n\n\"" + r.sentence + "\"\n\nSentences on the website will no longer match this video.")) return;
           writeAll(readAll().filter(function (x) { return x.id !== id; }));
           if (editingId === id) resetForm();
           render();
+          if (r.videoName) {
+            try { await deleteClipFromServer(r.videoName); }
+            catch (e) { alert("The entry was removed, but its video file could not be deleted: " + String(e && e.message ? e.message : e)); }
+          }
         }
 
         // ----- Search + filter -----
@@ -808,6 +896,7 @@
         // Init
         render();
         seedDemo(false);
+        syncFromServer();
       })();
 
     });

@@ -120,6 +120,53 @@ body.dark-mode .vresult .vpill { background: #101c2e; border-color: #22344d; }
 
 #verifyCard, #verifyCard * { box-sizing: border-box; }
 
+#verifyCard .vcard-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 14px;
+  background: #fff;
+}
+
+#verifyCard .vcard-eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  color: #1769e8;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+#verifyCard .vcard-title h3 {
+  margin: 0;
+  color: var(--text, #152a47);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+#verifyCard .vcard-status {
+  flex: none;
+  padding: 6px 11px;
+  border: 1px solid #a7e4c8;
+  border-radius: 999px;
+  background: #e8f8f0;
+  color: #08784a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#verifyCard .vcard-proof,
+#verifyCard .verification-minimum-note {
+  margin: 0;
+  color: var(--muted, #64748b);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 #verifyCard .vcard {
   position: relative;
   width: 100%;
