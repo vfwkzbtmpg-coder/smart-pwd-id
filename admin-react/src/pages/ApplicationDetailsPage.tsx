@@ -484,12 +484,16 @@ export default function ApplicationDetailsPage() {
               <h2 className="h3">Uploaded documents</h2>
               <span className="kicker">Supporting files</span>
             </div>
+            {/* Same documents, same names and same order as the slots on
+                the application form, so both sides read identically. */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <DocLink label="ID (Front)" url={row.documents.id_front_url} />
-              <DocLink label="ID (Back)" url={row.documents.id_back_url} />
-              <DocLink label="Photo" url={row.documents.photo_url} />
               <DocLink label="Medical Certificate" url={row.documents.medical_cert_url} />
-              <DocLink label="Barangay Certificate" url={row.documents.barangay_cert_url} />
+              <DocLink label="Valid ID / Document (Front)" url={row.documents.id_front_url} />
+              <DocLink label="Valid ID / Document (Back)" url={row.documents.id_back_url} />
+              <DocLink label="Old ID Upload (Optional)" url={row.documents.old_id_url} />
+              <DocLink label="Affidavit of Loss (Required for replacement)" url={row.documents.barangay_cert_url} />
+              <DocLink label="2x2 Picture Upload" url={row.documents.photo_url} />
+              <DocLink label="Signature Upload" url={row.documents.signature_url} />
             </div>
           </section>
 

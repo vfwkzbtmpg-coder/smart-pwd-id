@@ -154,6 +154,7 @@ export async function fetchApplicationsJoined(
     APPLICATION_COLUMNS.disability_id_no,
     APPLICATION_COLUMNS.id_front_url,
     APPLICATION_COLUMNS.id_back_url,
+    APPLICATION_COLUMNS.old_id_url,
     APPLICATION_COLUMNS.photo_url,
     APPLICATION_COLUMNS.medical_cert_url,
     APPLICATION_COLUMNS.barangay_cert_url,
@@ -266,9 +267,11 @@ export async function fetchApplicationsJoined(
       documents: {
         id_front_url: row[APPLICATION_COLUMNS.id_front_url] ?? null,
         id_back_url: row[APPLICATION_COLUMNS.id_back_url] ?? null,
+        old_id_url: row[APPLICATION_COLUMNS.old_id_url] ?? null,
         photo_url: row[APPLICATION_COLUMNS.photo_url] ?? null,
         medical_cert_url: row[APPLICATION_COLUMNS.medical_cert_url] ?? null,
         barangay_cert_url: row[APPLICATION_COLUMNS.barangay_cert_url] ?? null,
+        signature_url: (row[APPLICATION_COLUMNS.signature_url] as string | null) ?? null,
       },
       applicant,
       card: {

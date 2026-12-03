@@ -721,7 +721,8 @@ app.post('/api/submit-application', async (req, res) => {
 
   const medicalCertUrl = fileData['medical-cert'] || '';
   const idFrontUrl = fileData['valid-id'] || '';
-  const idBackUrl = fileData['old-id'] || '';
+  const idBackUrl = fileData['valid-id-back'] || '';
+  const oldIdUrl = fileData['old-id'] || '';
   const barangayCertUrl = fileData['affidavit'] || '';
   const photoUrl = fileData['picture'] || '';
   const signatureUrl = fileData['signature'] || '';
@@ -815,6 +816,7 @@ app.post('/api/submit-application', async (req, res) => {
           photo_url: photoUrl,
           id_front_url: idFrontUrl,
           id_back_url: idBackUrl,
+          old_id_url: oldIdUrl,
           medical_cert_url: medicalCertUrl,
           barangay_cert_url: barangayCertUrl,
           updated_at: now,
@@ -841,6 +843,7 @@ app.post('/api/submit-application', async (req, res) => {
           photo_url: photoUrl,
           id_front_url: idFrontUrl,
           id_back_url: idBackUrl,
+          old_id_url: oldIdUrl,
           medical_cert_url: medicalCertUrl,
           barangay_cert_url: barangayCertUrl,
         });

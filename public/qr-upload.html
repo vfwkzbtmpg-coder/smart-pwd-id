@@ -136,12 +136,13 @@
   // Must match the slots the application form expects. The signature is drawn
   // on a pad rather than photographed, so it carries its own hint text.
   var SLOTS = [
-    { id: 'medical-cert', title: 'Medical Certificate', hint: 'Proof of disability from your physician.' },
-    { id: 'valid-id',     title: 'Valid ID / Document', hint: 'Birth certificate or current valid ID.' },
-    { id: 'old-id',       title: 'Old ID (Optional)',   hint: 'If renewing, your previous PWD ID.' },
-    { id: 'affidavit',    title: 'Affidavit of Loss',   hint: 'Notarised document if the ID was lost or stolen.' },
-    { id: 'picture',      title: '2x2 Picture',         hint: 'Recent 2x2 coloured photo, white background.' },
-    { id: 'signature',    title: 'Signature',           hint: 'Sign with your finger in the box below.', pad: true }
+    { id: 'medical-cert',  title: 'Medical Certificate',                          hint: 'Proof of disability from your physician.' },
+    { id: 'valid-id',      title: 'Valid ID / Document (Front)',                  hint: 'Birth certificate or current valid ID.' },
+    { id: 'valid-id-back', title: 'Valid ID / Document (Back)',                   hint: 'The other side of the same ID.' },
+    { id: 'old-id',        title: 'Old ID Upload (Optional)',                     hint: 'If renewing, your previous PWD ID.' },
+    { id: 'affidavit',     title: 'Affidavit of Loss (Required for replacement)', hint: 'Notarized document if ID was lost or stolen.' },
+    { id: 'picture',       title: '2x2 Picture Upload',                           hint: 'Recent 2x2 colored photo with white background.' },
+    { id: 'signature',     title: 'Signature Upload',                             hint: 'Sign with your finger in the box below.', pad: true }
   ];
 
   var MAX_EDGE = 1280;

@@ -25,6 +25,7 @@ export interface Database {
           disability_id_no: string | null;
           id_front_url: string | null;
           id_back_url: string | null;
+          old_id_url: string | null;
           photo_url: string | null;
           medical_cert_url: string | null;
           barangay_cert_url: string | null;
@@ -51,6 +52,7 @@ export interface Database {
           disability_id_no?: string | null;
           id_front_url?: string | null;
           id_back_url?: string | null;
+          old_id_url?: string | null;
           photo_url?: string | null;
           medical_cert_url?: string | null;
           barangay_cert_url?: string | null;
@@ -77,6 +79,7 @@ export interface Database {
           disability_id_no?: string | null;
           id_front_url?: string | null;
           id_back_url?: string | null;
+          old_id_url?: string | null;
           photo_url?: string | null;
           medical_cert_url?: string | null;
           barangay_cert_url?: string | null;
@@ -174,9 +177,11 @@ export interface ApplicationRow {
   documents: {
     id_front_url: string | null;
     id_back_url: string | null;
+    old_id_url: string | null;
     photo_url: string | null;
     medical_cert_url: string | null;
     barangay_cert_url: string | null;
+    signature_url: string | null;
   };
   applicant: ApplicantProfile;
   /** Everything the Digital ID Card prints, already resolved for rendering. */

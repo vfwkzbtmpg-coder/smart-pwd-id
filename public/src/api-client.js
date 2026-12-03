@@ -282,7 +282,7 @@
   var APPLICATION_FIELDS_WITH_USER =
     'id, status, submitted_at, reviewed_at, reviewed_by, review_notes, disability_type, disability_id_no,' +
     'birthdate, sex, blood_type, emergency_name, emergency_contact, address, signature_url, bg_front,' +
-    'id_front_url, id_back_url, photo_url, medical_cert_url, barangay_cert_url, user_id,' +
+    'id_front_url, id_back_url, old_id_url, photo_url, medical_cert_url, barangay_cert_url, user_id,' +
     'user:profiles!pwd_applications_user_id_fkey(id_number,first_name,last_name,mobile,application_status,valid_until)';
 
   var APPLICATION_FIELDS_REFRESH =
@@ -324,6 +324,7 @@
       validUntil: u.valid_until || null,
       idFrontUrl: row.id_front_url || '',
       idBackUrl: row.id_back_url || '',
+      oldIdUrl: row.old_id_url || '',
       photoUrl: row.photo_url || '',
       medicalCertUrl: row.medical_cert_url || '',
       barangayCertUrl: row.barangay_cert_url || '',
@@ -580,7 +581,8 @@
       review_notes: reviewNotes,
       photo_url: pick('picture'),
       id_front_url: pick('valid-id'),
-      id_back_url: pick('old-id'),
+      id_back_url: pick('valid-id-back'),
+      old_id_url: pick('old-id'),
       medical_cert_url: pick('medical-cert'),
       barangay_cert_url: pick('affidavit'),
       updated_at: now,

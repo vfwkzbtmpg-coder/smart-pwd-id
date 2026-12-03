@@ -123,7 +123,7 @@ declare
   v_slot  text := lower(btrim(coalesce(p_slot, '')));
   v_row   public.qr_upload_sessions%rowtype;
 begin
-  if v_slot not in ('medical-cert', 'valid-id', 'old-id', 'affidavit', 'picture', 'signature') then
+  if v_slot not in ('medical-cert', 'valid-id', 'valid-id-back', 'old-id', 'affidavit', 'picture', 'signature') then
     return jsonb_build_object('ok', false, 'message', 'That is not one of the required documents.');
   end if;
 

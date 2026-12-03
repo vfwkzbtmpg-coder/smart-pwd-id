@@ -80,6 +80,7 @@ export const APPLICATION_COLUMNS = {
   /* =========== uploaded documents  (all nullable)  =========== */
   id_front_url: 'id_front_url',
   id_back_url: 'id_back_url',
+  old_id_url: 'old_id_url',
   photo_url: 'photo_url',
   medical_cert_url: 'medical_cert_url',
   barangay_cert_url: 'barangay_cert_url',
