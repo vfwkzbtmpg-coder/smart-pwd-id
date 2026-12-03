@@ -1229,19 +1229,139 @@ app.get('/api/fsl-videos', async (_req, res) => {
     // Folder has not been created yet: report an empty library.
     return res.json({ ok: true, videos: [] });
   }
-  const videos = names
-    .filter(function (name) { return FSL_VIDEO_EXT.test(name); })
-    .map(function (name) {
-      const raw = name.replace(FSL_VIDEO_EXT, '').trim();
-      const isDefault = raw.charAt(0) === '_';
-      const label = isDefault ? raw.slice(1).trim() : raw;
-      return {
-        sentence: label.replace(/_+/g, ' ').trim(),
-        video_url: '/fsl-videos/' + encodeURIComponent(name),
-        is_default: isDefault,
-      };
-    });
+  const videos = await Promise.all(
+    names
+      .filter(function (name) { return FSL_VIDEO_EXT.test(name); })
+      .map(async function (name) {
+        const raw = name.replace(FSL_VIDEO_EXT, '').trim();
+        const isDefault = raw.charAt(0) === '_';
+        const label = isDefault ? raw.slice(1).trim() : raw;
+        // The admin page lists clips that were dropped straight into the folder,
+        // so it needs their size and the file's own timestamp to show a date.
+        let bytes = 0;
+        let modified = null;
+        try {
+          const stat = await fs.promises.stat(path.join(FSL_VIDEO_DIR, name));
+          bytes = stat.size;
+          modified = stat.mtime.toISOString();
+        } catch (_) {}
+        return {
+          sentence: label.replace(/_+/g, ' ').trim(),
+          video_url: '/fsl-videos/' + encodeURIComponent(name),
+          is_default: isDefault,
+          bytes: bytes,
+          modified_at: modified,
+        };
+      })
+  );
   res.json({ ok: true, videos: videos });
+});
+
+// A clip's file name is its sentence, so the folder is also the deployment
+// source: publish-static is copied from public/. Names must therefore stay
+// legal on Windows and must not escape the folder.
+const FSL_MANIFEST = path.join(FSL_VIDEO_DIR, 'manifest.json');
+
+function fslSafeName(sentence, ext) {
+  let base = String(sentence || '')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '');
+  if (!base) base = 'fsl-clip';
+  if (base.length > 120) base = base.slice(0, 120).trim();
+  return base + ext;
+}
+
+async function fslReadManifest() {
+  try {
+    const raw = await fs.promises.readFile(FSL_MANIFEST, 'utf8');
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+// A static host cannot list the folder, so every clip must also be declared in
+// manifest.json for the deployed site to find it.
+async function fslWriteManifest(names) {
+  const unique = [];
+  names.forEach(function (name) { if (unique.indexOf(name) < 0) unique.push(name); });
+  unique.sort();
+  await fs.promises.mkdir(FSL_VIDEO_DIR, { recursive: true });
+  await fs.promises.writeFile(FSL_MANIFEST, JSON.stringify(unique, null, 2) + '\n', 'utf8');
+}
+
+// Clips are posted as raw bytes rather than multipart, which keeps the upload
+// stream out of memory as JSON and avoids a multipart parser dependency.
+// express.json() ignores video content types, so this parser sees the stream.
+app.post(
+  '/api/fsl-videos',
+  express.raw({ type: function () { return true; }, limit: '200mb' }),
+  async (req, res) => {
+    const sentence = String(req.query.sentence || '').trim();
+    if (!sentence) {
+      return res.status(400).json({ ok: false, message: 'A sentence is required.' });
+    }
+    const body = req.body;
+    if (!body || !body.length) {
+      return res.status(400).json({ ok: false, message: 'No video data was received.' });
+    }
+
+    const requestedExt = String(req.query.ext || '').toLowerCase().replace(/^\./, '');
+    const ext = FSL_VIDEO_EXT.test('clip.' + requestedExt) ? '.' + requestedExt : '.mp4';
+    const name = fslSafeName(sentence, ext);
+
+    try {
+      await fs.promises.mkdir(FSL_VIDEO_DIR, { recursive: true });
+      await fs.promises.writeFile(path.join(FSL_VIDEO_DIR, name), body);
+    } catch (err) {
+      console.error('[fsl] upload failed:', err);
+      return res.status(500).json({ ok: false, message: 'Could not save the video: ' + err.message });
+    }
+
+    const names = await fslReadManifest();
+    if (names.indexOf(name) < 0) {
+      names.push(name);
+      await fslWriteManifest(names);
+    }
+
+    const raw = name.replace(FSL_VIDEO_EXT, '').trim();
+    const isDefault = raw.charAt(0) === '_';
+    res.json({
+      ok: true,
+      sentence: (isDefault ? raw.slice(1).trim() : raw).replace(/_+/g, ' ').trim(),
+      video_url: '/fsl-videos/' + encodeURIComponent(name),
+      file: name,
+      bytes: body.length,
+      is_default: isDefault,
+    });
+  }
+);
+
+app.delete('/api/fsl-videos', async (req, res) => {
+  // basename() keeps a crafted name such as "../../server.js" inside the folder.
+  const file = path.basename(String(req.query.file || ''));
+  if (!file || !FSL_VIDEO_EXT.test(file)) {
+    return res.status(400).json({ ok: false, message: 'A valid video file name is required.' });
+  }
+
+  let removed = false;
+  try {
+    await fs.promises.unlink(path.join(FSL_VIDEO_DIR, file));
+    removed = true;
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      console.error('[fsl] delete failed:', err);
+      return res.status(500).json({ ok: false, message: 'Could not delete the video: ' + err.message });
+    }
+  }
+
+  const remaining = (await fslReadManifest()).filter(function (name) { return name !== file; });
+  await fslWriteManifest(remaining);
+
+  res.json({ ok: true, removed: removed, file: file });
 });
 
 // ----------------------------- ERROR HANDLER -----------------------------

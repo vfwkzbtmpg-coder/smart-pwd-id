@@ -411,8 +411,16 @@
                                 </div>
                             </div>
                             <div id="verifyCard">${data.card
-                              ? cardMarkup(data.account, data.card)
-                              : '<p class="vsub">ID and approval confirmed. Scan the QR code on the card to view its printed details.</p>'}</div>
+                              ? `<div class="vcard-title">
+                                  <div>
+                                    <span class="vcard-eyebrow">SMART PWD ID</span>
+                                    <h3>Digital ID Card</h3>
+                                  </div>
+                                  <span class="vcard-status">Verified</span>
+                                </div>
+                                ${cardMarkup(data.account, data.card)}
+                                <p class="vcard-proof">Secure card code matched. Details shown are from the current approved ID record.</p>`
+                              : '<p class="vsub verification-minimum-note">ID and approval confirmed. Scan the card QR code or tap its current NFC link to view the digital ID card.</p>'}</div>
                         </div>
                     `;
                 }

@@ -85,8 +85,8 @@ begin
     and v_profile.valid_until::date < current_date;
   v_method_disabled := (v_method = 'QR' and not v_profile.qr_enabled)
     or (v_method = 'NFC' and not v_profile.nfc_enabled);
-  v_approved := v_profile.application_status = 'Approved'
-    and v_profile.role = 'pwd'
+  v_approved := v_profile.role = 'pwd'
+    and v_profile.application_status = 'Approved'
     and not v_expired
     and not v_method_disabled
     and not v_stale_token;
