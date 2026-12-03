@@ -221,12 +221,21 @@
             </div>
 
             <div class="form-group upload-group">
-              <label for="valid-id">Valid ID / Document <small>Birth certificate or current valid ID.</small></label>
+              <label for="valid-id">Valid ID / Document (Front) <small>Birth certificate or current valid ID.</small></label>
               <label class="upload-label">
                 <span class="file-name">No file chosen</span>
                 <span class="btn light">Upload</span>
               </label>
               <input type="file" id="valid-id" accept="image/*,.pdf">
+            </div>
+
+            <div class="form-group upload-group">
+              <label for="valid-id-back">Valid ID / Document (Back) <small>The other side of the same ID.</small></label>
+              <label class="upload-label">
+                <span class="file-name">No file chosen</span>
+                <span class="btn light">Upload</span>
+              </label>
+              <input type="file" id="valid-id-back" accept="image/*,.pdf">
             </div>
 
             <div class="form-group upload-group">
@@ -615,7 +624,7 @@
 
             var files = {};
             var fileNames = {};
-            var fileIds = ['medical-cert','valid-id','old-id','affidavit','picture','signature'];
+            var fileIds = ['medical-cert','valid-id','valid-id-back','old-id','affidavit','picture','signature'];
             for (var i = 0; i < fileIds.length; i++) {
               var slotId = fileIds[i];
               var inp = document.getElementById(slotId);
