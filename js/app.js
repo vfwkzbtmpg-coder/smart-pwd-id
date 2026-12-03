@@ -5,10 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     largeText: false,
     highContrast: false,
     voice: false,
-    reducedMotion: false,
     screenReader: false,
-    simpleInterface: false,
-    focusRing: false,
     signLanguage: false,
     darkMode: false,
     language: "English",
@@ -29,9 +26,25 @@ document.addEventListener("DOMContentLoaded", () => {
     signOutput: { resolution: "1080p", embedded: true }
   };
 
+  // Toggles that no longer exist. Their values would otherwise stay behind in
+  // localStorage for anyone who had them switched on, so drop them on read.
+  const RETIRED_SETTINGS = [
+    "reducedMotion", "simpleInterface", "focusRing",
+    "visualAlerts", "captions", "plainLanguage"
+  ];
+
   function loadSettings() {
     try {
-      const settings = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
+      const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      let purged = false;
+      RETIRED_SETTINGS.forEach(key => {
+        if (key in stored) {
+          delete stored[key];
+          purged = true;
+        }
+      });
+      if (purged) localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
+      const settings = Object.assign({}, defaults, stored);
       settings.language = settings.language === "Filipino" ? "Filipino" : "English";
       return settings;
     } catch (e) {
@@ -47,7 +60,6 @@ document.addEventListener("DOMContentLoaded", () => {
     "Vision": "Paningin",
     "Hearing": "Pandinig",
     "Motor & Input": "Paggalaw at Pag-input",
-    "Cognitive": "Pag-unawa",
     "Language": "Wika",
     "Choose the website language": "Piliin ang wika ng website",
     "Select language": "Pumili ng wika",
@@ -75,24 +87,12 @@ document.addEventListener("DOMContentLoaded", () => {
     "High Contrast": "Mataas na Contrast",
     "Dark / bold color scheme for better visual clarity": "Gumamit ng mas matingkad na mga kulay para mas malinaw makita",
     "Toggle high contrast": "I-on o i-off ang mataas na contrast",
-    "Visible Focus Ring": "Malinaw na Balangkas ng Focus",
-    "Always show bright focus outline when tabbing": "Ipakita ang malinaw na balangkas kapag ginagamit ang Tab",
-    "Toggle focus ring": "I-on o i-off ang balangkas ng focus",
     "Dark Mode": "Madilim na Tema",
     "Switch the whole interface to a comfortable dark theme": "Gumamit ng madilim na tema na komportable sa mata",
     "Toggle dark mode": "I-on o i-off ang madilim na tema",
-    "Reduced Motion": "Bawas na Galaw",
-    "Minimize animations, transitions and parallax": "Bawasan ang mga animation, transition at gumagalaw na background",
-    "Toggle reduced motion": "I-on o i-off ang pagbawas ng galaw",
     "Sign Language Overlay": "Overlay ng Sign Language",
     "Configure a digital signer overlay for post-production platforms (SignStudio, Adobe Premiere, overlay editors).": "I-configure ang overlay ng digital signer para sa mga platform ng pag-edit ng video (SignStudio, Adobe Premiere, mga overlay editor).",
     "Toggle sign language overlay": "I-on o i-off ang overlay ng sign language",
-    "Visual Alerts": "Mga Biswal na Abiso",
-    "Replace audio beeps with flashing visual notifications": "Palitan ang mga tunog ng kumikislap na biswal na abiso",
-    "Toggle visual alerts": "I-on o i-off ang mga biswal na abiso",
-    "Transcript Captions": "Mga Caption",
-    "Display text captions for any voice / video content": "Ipakita ang mga caption para sa nilalamang audio o video",
-    "Toggle live captions": "I-on o i-off ang mga live caption",
     "Voice Assistance": "Tulong na Boses",
     "Read buttons, links and alerts aloud automatically": "Awtomatikong basahin nang malakas ang mga button, link at abiso",
     "Toggle voice assistance": "I-on o i-off ang tulong na boses",
@@ -102,15 +102,6 @@ document.addEventListener("DOMContentLoaded", () => {
     "Screen Reader Mode": "Mode ng Screen Reader",
     "Add ARIA landmarks, skip link and semantic labels": "Magdagdag ng mga ARIA landmark, skip link at label para sa screen reader",
     "Toggle screen reader mode": "I-on o i-off ang mode ng screen reader",
-    "Simple Interface": "Simpleng Interface",
-    "Hide decorative visuals, keep only core controls": "Itago ang mga dekorasyon at panatilihin ang mahahalagang kontrol",
-    "Toggle simple interface": "I-on o i-off ang simpleng interface",
-    "Plain Language": "Payak na Pananalita",
-    "Simplify copy and highlight the most important info": "Pasimplehin ang teksto at bigyang-diin ang pinakamahalagang impormasyon",
-    "Toggle plain language": "I-on o i-off ang payak na pananalita",
-    "Read Aloud \u2014 Page Content": "Basahin nang Malakas ang Pahina",
-    "Read all visible headings and paragraphs right now": "Basahin ngayon ang lahat ng nakikitang pamagat at talata",
-    "Read page content aloud": "Basahin nang malakas ang nilalaman ng pahina",
     "Reset All to Defaults": "Ibalik ang Lahat sa Default",
     "Tip: Press": "Tip: Pindutin ang",
     "anytime to re-open Accessibility Settings.": "anumang oras upang buksan muli ang mga setting ng accessibility."
@@ -232,15 +223,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const cls = document.body.classList;
     cls.toggle("large-text", !!s.largeText);
     cls.toggle("high-contrast", !!s.highContrast);
-    cls.toggle("reduced-motion", !!s.reducedMotion);
-    cls.toggle("simple-interface", !!s.simpleInterface);
-    cls.toggle("focus-ring", !!s.focusRing);
     cls.toggle("screen-reader", !!s.screenReader);
     cls.toggle("dark-mode", !!s.darkMode);
     cls.toggle("large-taps", !!s.largeTaps);
-    cls.toggle("visual-alerts", !!s.visualAlerts);
-    cls.toggle("captions", !!s.captions);
-    cls.toggle("plain-language", !!s.plainLanguage);
     toggleSignLanguageWidget(!!s.signLanguage);
     toggleFSLVideoPlayer(!!s.signLanguage);
     const panel = document.getElementById("settingsPanel");
@@ -400,7 +385,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <button class="sp-tab ${isApprovedUser ? '' : 'active'}" data-sptab="vision">Vision</button>
         <button class="sp-tab" data-sptab="hearing">Hearing</button>
         <button class="sp-tab" data-sptab="motor">Motor &amp; Input</button>
-        <button class="sp-tab" data-sptab="cognitive">Cognitive</button>
         <button class="sp-tab" data-sptab="language">Language</button>
       </div>
 
@@ -491,33 +475,11 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="setting-info">
               <span class="setting-icon">⚙</span>
               <div>
-                <b>Visible Focus Ring</b>
-                <small>Always show bright focus outline when tabbing</small>
-              </div>
-            </div>
-            <button class="switch" id="focusToggle" aria-label="Toggle focus ring"><i></i></button>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚙</span>
-              <div>
                 <b>Dark Mode</b>
                 <small>Switch the whole interface to a comfortable dark theme</small>
               </div>
             </div>
             <button class="switch" id="darkToggle" aria-label="Toggle dark mode"><i></i></button>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚙</span>
-              <div>
-                <b>Reduced Motion</b>
-                <small>Minimize animations, transitions and parallax</small>
-              </div>
-            </div>
-            <button class="switch" id="motionToggle" aria-label="Toggle reduced motion"><i></i></button>
           </div>
         </div>
 
@@ -537,28 +499,6 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
 
             <div id="signConfig" style="width:100%; display:none;"></div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚡</span>
-              <div>
-                <b>Visual Alerts</b>
-                <small>Replace audio beeps with flashing visual notifications</small>
-              </div>
-            </div>
-            <button class="switch" id="alertToggle" aria-label="Toggle visual alerts"><i></i></button>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">💬</span>
-              <div>
-                <b>Transcript Captions</b>
-                <small>Display text captions for any voice / video content</small>
-              </div>
-            </div>
-            <button class="switch" id="captionToggle" aria-label="Toggle live captions"><i></i></button>
           </div>
         </div>
 
@@ -594,41 +534,6 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>
             </div>
             <button class="switch" id="screenToggle" aria-label="Toggle screen reader mode"><i></i></button>
-          </div>
-        </div>
-
-        <div class="sp-pane" data-spane="cognitive">
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚙</span>
-              <div>
-                <b>Simple Interface</b>
-                <small>Hide decorative visuals, keep only core controls</small>
-              </div>
-            </div>
-            <button class="switch" id="simpleToggle" aria-label="Toggle simple interface"><i></i></button>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚙</span>
-              <div>
-                <b>Plain Language</b>
-                <small>Simplify copy and highlight the most important info</small>
-              </div>
-            </div>
-            <button class="switch" id="plainToggle" aria-label="Toggle plain language"><i></i></button>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-info">
-              <span class="setting-icon">⚙</span>
-              <div>
-                <b>Read Aloud — Page Content</b>
-                <small>Read all visible headings and paragraphs right now</small>
-              </div>
-            </div>
-            <button class="switch" id="readToggle" aria-label="Read page content aloud"><i></i></button>
           </div>
         </div>
 
@@ -834,7 +739,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc); }
     });
 
-    // Inner tabs (Account / Vision / Hearing / Motor / Cognitive)
+    // Inner tabs (Account / Vision / Hearing / Motor / Language)
     function showPane(name) {
       p.querySelectorAll(".sp-tab").forEach(x => x.classList.toggle("active", x.dataset.sptab === name));
       p.querySelectorAll(".sp-pane").forEach(x => {
@@ -861,16 +766,10 @@ document.addEventListener("DOMContentLoaded", () => {
     setSwitch("largeToggle", s.largeText);
     setSwitch("contrastToggle", s.highContrast);
     setSwitch("voiceToggle", s.voice);
-    setSwitch("motionToggle", s.reducedMotion);
-    setSwitch("focusToggle", s.focusRing);
     setSwitch("screenToggle", s.screenReader);
-    setSwitch("simpleToggle", s.simpleInterface);
     setSwitch("signToggle", s.signLanguage);
     setSwitch("darkToggle", s.darkMode);
     setSwitch("tapToggle", s.largeTaps);
-    setSwitch("alertToggle", s.visualAlerts);
-    setSwitch("captionToggle", s.captions);
-    setSwitch("plainToggle", s.plainLanguage);
 
 
     const ls = document.getElementById("langSelect");
@@ -895,20 +794,11 @@ document.addEventListener("DOMContentLoaded", () => {
     t("contrastToggle", "highContrast", on => {
       if (loadSettings().voice) speak(on ? "High contrast enabled." : "High contrast disabled.");
     });
-    t("motionToggle", "reducedMotion", on => {
-      if (loadSettings().voice) speak(on ? "Reduced motion enabled." : "Reduced motion disabled.");
-    });
     t("darkToggle", "darkMode", on => {
       if (loadSettings().voice) speak(on ? "Dark mode enabled." : "Dark mode disabled.");
     });
-    t("focusToggle", "focusRing", on => {
-      if (loadSettings().voice) speak(on ? "Visible focus ring enabled." : "Focus ring disabled.");
-    });
     t("screenToggle", "screenReader", on => {
       if (loadSettings().voice) speak(on ? "Screen reader mode enabled." : "Screen reader mode disabled.");
-    });
-    t("simpleToggle", "simpleInterface", on => {
-      if (loadSettings().voice) speak(on ? "Simple interface enabled." : "Standard interface restored.");
     });
     t("signToggle", "signLanguage", on => {
       const cfg = document.getElementById("signConfig");
@@ -926,35 +816,6 @@ document.addEventListener("DOMContentLoaded", () => {
       document.body.classList.toggle("large-taps", on);
       if (loadSettings().voice) speak(on ? "Larger tap targets enabled." : "Tap targets restored to normal.");
     });
-    t("alertToggle", "visualAlerts", on => {
-      document.body.classList.toggle("visual-alerts", on);
-      if (loadSettings().voice) speak(on ? "Visual alerts enabled." : "Visual alerts disabled.");
-    });
-    t("captionToggle", "captions", on => {
-      document.body.classList.toggle("captions", on);
-      if (loadSettings().voice) speak(on ? "Live captions enabled." : "Live captions disabled.");
-    });
-    t("plainToggle", "plainLanguage", on => {
-      document.body.classList.toggle("plain-language", on);
-      if (loadSettings().voice) speak(on ? "Plain language enabled." : "Plain language disabled.");
-    });
-
-    // Read aloud current page
-    const readToggle = document.getElementById("readToggle");
-    if (readToggle) {
-      readToggle.onclick = () => {
-        if (window.speechSynthesis.speaking) {
-          window.speechSynthesis.cancel();
-          return;
-        }
-        const parts = [];
-        document.querySelectorAll("main h1, main h2, main h3, main p, main li").forEach(n => {
-          const t = n.textContent.trim();
-          if (t && t.length < 300) parts.push(t);
-        });
-        speak(parts.join(". "));
-      };
-    }
 
     ls?.addEventListener("change", () => {
       const cur = loadSettings();
@@ -968,7 +829,7 @@ document.addEventListener("DOMContentLoaded", () => {
       saveSettings(Object.assign({}, defaults));
       applySettings(defaults);
       p.querySelectorAll(".switch").forEach(x => x.classList.remove("on"));
-      document.body.classList.remove("large-text", "high-contrast", "reduced-motion", "simple-interface", "focus-ring", "screen-reader", "large-taps", "visual-alerts", "captions", "plain-language");
+      document.body.classList.remove("large-text", "high-contrast", "screen-reader", "large-taps");
       if (ls) ls.value = "English";
       if (loadSettings().voice) speak("All settings reset to defaults.");
     };

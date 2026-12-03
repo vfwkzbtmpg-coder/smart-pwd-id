@@ -1497,62 +1497,6 @@ body.high-contrast .nav-links a { color: #000; }
 body.high-contrast .nav-links a.active,
 body.high-contrast .nav-links a:hover { background: #000 !important; color: #fff; }
 
-/* Reduced Motion */
-body.reduced-motion *,
-body.reduced-motion *::before,
-body.reduced-motion *::after {
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
-}
-
-/* Simple Interface (hide decoration) */
-body.simple-interface .hero-visual,
-body.simple-interface .phones,
-body.simple-interface .benefit-grid article > b,
-body.simple-interface .feature > span,
-body.simple-interface .eyebrow,
-body.simple-interface .orbit,
-body.simple-interface .trust,
-body.simple-interface .store-row {
-  display: none !important;
-}
-body.simple-interface .hero {
-  grid-template-columns: 1fr;
-  min-height: auto;
-  padding: 40px 8% 30px;
-}
-body.simple-interface .feature-grid,
-body.simple-interface .benefit-grid {
-  grid-template-columns: 1fr;
-}
-body.simple-interface .feature,
-body.simple-interface .benefit-grid article {
-  padding: 18px;
-}
-body.simple-interface .floating-nav { top: 0; }
-body.simple-interface .pill-nav { border-radius: 0; }
-
-/* Visible Focus Ring */
-body.focus-ring a,
-body.focus-ring button,
-body.focus-ring input,
-body.focus-ring select,
-body.focus-ring [role="button"],
-body.focus-ring [tabindex] {
-  outline: none;
-}
-body.focus-ring a:focus-visible,
-body.focus-ring button:focus-visible,
-body.focus-ring input:focus-visible,
-body.focus-ring select:focus-visible,
-body.focus-ring [role="button"]:focus-visible,
-body.focus-ring [tabindex]:focus-visible {
-  outline: 3px solid #ffcc00 !important;
-  outline-offset: 3px !important;
-  border-radius: 6px;
-}
-
 /* Screen Reader mode - reveal skip link, extra labels */
 body.screen-reader .skip-link {
   position: absolute;
@@ -1605,57 +1549,6 @@ body.large-taps input[type="submit"] {
 }
 body.large-taps .nav-links a {
   padding: 12px 22px;
-}
-
-/* Plain Language */
-body.plain-language .legal,
-body.plain-language small,
-body.plain-language .eyebrow,
-body.plain-language .sp-sub,
-body.plain-language .setting-info small,
-body.plain-language .sw-hint { display: none !important; }
-body.plain-language h1,
-body.plain-language h2,
-body.plain-language h3,
-body.plain-language h4,
-body.plain-language p,
-body.plain-language li,
-body.plain-language b {
-  line-height: 1.8 !important;
-  letter-spacing: 0 !important;
-}
-
-/* Visual Alerts - flash effect */
-body.visual-alerts.alert-flash::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  border: 6px solid #ffdd00;
-  pointer-events: none;
-  z-index: 9998;
-  animation: alertFlash .6s ease;
-}
-@keyframes alertFlash {
-  0%, 100% { opacity: 0 }
-  20%, 60% { opacity: 1 }
-}
-
-/* Captions Bar */
-body.captions::after {
-  content: "Live captions: enabled";
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  background: #000;
-  color: #fff;
-  padding: 8px 18px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  z-index: 60;
-  letter-spacing: .02em;
-  box-shadow: 0 10px 30px rgba(0,0,0,.25);
 }
 
 /* ============================================================
@@ -3428,71 +3321,6 @@ body.large-taps .password-field .password-toggle {
 body.large-taps .sidebar-nav a,
 body.large-taps .sidebar-button {
   min-height: 56px;
-}
-
-body.plain-language * {
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-}
-body.plain-language .eyebrow,
-body.plain-language th,
-body.plain-language .stat-label,
-body.plain-language .sp-sub {
-  font-size: 14px !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
-  font-weight: 600;
-  color: var(--muted);
-}
-body.plain-language h1 { font-size: 28px; }
-body.plain-language h2 { font-size: 22px; }
-body.plain-language h3 { font-size: 18px; }
-body.plain-language p,
-body.plain-language li,
-body.plain-language td,
-body.plain-language th,
-body.plain-language label,
-body.plain-language input,
-body.plain-language select {
-  font-size: 17px !important;
-  line-height: 1.7 !important;
-}
-
-body.captions::after {
-  content: "Captions ENABLED â€” transcripts will appear under audio/video content.";
-  display: block;
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #000000d0;
-  color: #fff;
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 12px;
-  z-index: 99999;
-  pointer-events: none;
-}
-
-body.visual-alerts .login-message,
-body.visual-alerts .form-error,
-body.visual-alerts #settingsBackdrop + .settings-panel,
-body.visual-alerts [role="alert"] {
-  box-shadow: 0 0 0 3px #ffd43b, 0 18px 40px #00000022 !important;
-  animation: alertFlash 1.2s ease-out;
-}
-
-@keyframes alertFlash {
-  0%   { outline: 4px solid #ffd43b; outline-offset: 2px; }
-  60%  { outline: 2px dashed #ffd43b; outline-offset: 6px; }
-  100% { outline: none; outline-offset: 0; }
-}
-
-body.focus-ring *:focus,
-body.focus-ring *:focus-visible {
-  outline: 3px solid #2563eb !important;
-  outline-offset: 2px !important;
-  box-shadow: 0 0 0 6px #bfdbfe88 !important;
 }
 
 /* Ensure settings panes are visible when marked active */
