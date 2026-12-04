@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smart PWD ID Verification</title>
+<!-- Installable as a web app: in Chromium open this page and choose
+     "Install app". No terminal, no Python. See local-bridge.js. -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#071a33">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PWD Kiosk">
 <style>
 :root{--bg:#0b141d;--surface:#1a2834;--ink:#f1f4f8;--muted:#a2b0c0;--line:#2b3b49;--orange:#ff8a1e;--ok:#5fd38d;--okbg:#17301f;--bad:#ff8a80;--badbg:#3a1b19;--warn:#f2c35b;--warnbg:#3a2f12;--dark:#101b26;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -204,7 +213,7 @@ footer{height:44px;min-height:44px;padding:6px 16px;font-size:.66rem;flex-direct
 <body>
 <header>
 <div class="brand"><div class="brand-mark" aria-hidden="true">*</div><div><h1>SMART PWD ID</h1><p>RASPBERRY PI · NFC VERIFICATION KIOSK</p></div></div>
-<div class="head-actions"><div class="conn" id="conn"><span class="conn-dot" aria-hidden="true"></span><span id="conn-label">Connection failed</span></div><button class="connect-btn" id="connect" type="button">Connect</button></div>
+<div class="head-actions"><div class="conn" id="conn"><span class="conn-dot" aria-hidden="true"></span><span id="conn-label">Connection failed</span></div><button class="connect-btn" id="connect" type="button">Connect</button><button class="connect-btn" id="install-app" type="button" hidden>Install app</button></div>
 </header>
 <main>
 <section class="panel on" id="verify">
@@ -299,6 +308,10 @@ footer{height:44px;min-height:44px;padding:6px 16px;font-size:.66rem;flex-direct
 </div>
 </div>
 </div>
+<!-- Loaded before the kiosk script. When no server.py is present it installs
+     the browser-only bridge (Web Serial + IndexedDB + Supabase) so the page
+     works as an installed web app. With server.py running it steps aside. -->
+<script src="local-bridge.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
@@ -392,7 +405,7 @@ async function showDigitalCard(scan){
  }
  const slug=String(s.bgFront||"").toLowerCase();
  const front=document.querySelector(".digital-front");
- front.style.backgroundImage=/^[a-z0-9-]+$/.test(slug)?'url("/backgrounds/'+slug+'.png")':"";
+ front.style.backgroundImage=/^[a-z0-9-]+$/.test(slug)?'url("'+new URL("../../backgrounds/"+slug+".png",location.href).href+'")':"";
  const back=document.querySelector(".digital-back");
  back.style.backgroundImage="";
  $("id-viewer-title").textContent=s.status==="expired"
