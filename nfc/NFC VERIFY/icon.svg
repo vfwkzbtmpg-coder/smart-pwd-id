@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Smart PWD ID">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1769df"/>
+      <stop offset="1" stop-color="#13a7c5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#071a33"/>
+  <rect x="72" y="72" width="368" height="368" rx="72" fill="url(#bg)"/>
+  <path d="M256 132l96 40v88c0 62-40 106-96 128-56-22-96-66-96-128v-88z"
+        fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M212 258l32 34 60-72" fill="none" stroke="#ffffff" stroke-width="26"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
